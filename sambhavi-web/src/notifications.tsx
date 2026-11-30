@@ -51,7 +51,7 @@ export interface NotifyState {
   reload: () => void; markRead: (id: number) => void; markAllRead: () => void;
 }
 
-/** viewing: what the person is looking at right now ("room", "admin:chats"); a pop-up for a chat they are already reading is skipped. */
+/** viewing: what the person is looking at right now ("room:normal", "room:private", "admin:chats"); a pop-up for a chat they are already reading is skipped. */
 export function useNotifications(user: User | null, viewing: React.MutableRefObject<string>): NotifyState {
   const [items, setItems] = useState<AppNotification[]>([]);
   const [unread, setUnread] = useState(0);
@@ -83,7 +83,7 @@ export function useNotifications(user: User | null, viewing: React.MutableRefObj
       lastId.current = r.items.reduce((m, i) => Math.max(m, i.id), lastId.current);
       setItems((prev) => [...r.items, ...prev].slice(0, 60));
       // no pop-up for a chat the person is reading right now
-      const fresh = r.items.filter((n) => !(n.type === "chat_message" && ((n.target === "room" && viewing.current === "room") || (n.target === "chats" && viewing.current === "admin:chats"))));
+      const fresh = r.items.filter((n) => !(n.type === "chat_message" && ((n.target === "room" && !!n.refId && viewing.current === `room:${n.refId}`) || (n.target === "chats" && viewing.current === "admin:chats"))));
       if (fresh.length) {
         setPopups((p) => [...p.filter((x) => x.id !== -1), ...fresh.slice().reverse()].slice(-4));
         if (soundRef.current) playChime();

@@ -35,7 +35,7 @@ export default function Admin({ start = "overview", startClient }: { start?: Tab
         <TabBtn id="overview" label="Overview" />
         <TabBtn id="bookings" label="Bookings" count={s?.upcomingBookings} />
         <TabBtn id="reviews" label="Reviews" />
-        <TabBtn id="chats" label="Private chats" count={unread} />
+        <TabBtn id="chats" label="Chats" count={unread} />
         <TabBtn id="users" label="Users" />
         <TabBtn id="packages" label="Packages" />
       </div>

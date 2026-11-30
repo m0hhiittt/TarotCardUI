@@ -20,7 +20,7 @@ import Admin from "./components/admin/Admin";
 import PrivateRoom from "./components/PrivateRoom";
 import PrivateTeaser from "./components/PrivateTeaser";
 import { NotifyPopups, useNotifications } from "./notifications";
-import type { AppNotification } from "./types";
+import type { AppNotification, Channel } from "./types";
 
 type View = "home" | "account" | "admin" | "room";
 
@@ -35,6 +35,8 @@ export default function App() {
   const [unread, setUnread] = useState(0);
   type AdminTab = "overview" | "bookings" | "reviews" | "chats" | "users" | "packages";
   const [adminStart, setAdminStart] = useState<{ tab: AdminTab; key: number; client?: string }>({ tab: "overview", key: 0 });
+  const [drawnCard, setDrawnCard] = useState<string | null>(null);
+  const [chatStart, setChatStart] = useState<{ channel: Channel; key: number }>({ channel: "normal", key: 0 });
   const viewing = useRef("");
   const setViewing = useCallback((v: string) => { viewing.current = v; }, []);
   const { scrollYProgress } = useScroll();
@@ -77,9 +79,11 @@ export default function App() {
 
   const notify = useNotifications(user, viewing);
 
-  const openChats = useCallback((client?: string) => {
-    if (!user) { setAuth({ mode: "login", reason: "Log in to open your private room", then: "room" }); return; }
-    if (user.role === "Admin") { setAdminStart((a) => ({ tab: "chats", key: a.key + 1, client })); go("admin"); } else go("room");
+  /** client: opens the chat page on a tab; admin: opens the admin panel on the Chat tab (optionally on one client) */
+  const openChats = useCallback((arg?: string, channel?: Channel) => {
+    if (!user) { setAuth({ mode: "login", reason: "Log in to chat with Shambhavi", then: "room" }); return; }
+    if (user.role === "Admin") { setAdminStart((a) => ({ tab: "chats", key: a.key + 1, client: arg })); go("admin"); }
+    else { setChatStart((c) => ({ channel: channel ?? (arg === "private" ? "private" : "normal"), key: c.key + 1 })); go("room"); }
   }, [user, go]);
 
   /** a click on a pop-up or on a bell item: mark it read and take the person to the right place */
@@ -90,7 +94,7 @@ export default function App() {
       if (n.target === "chats") openChats(n.refId ?? undefined);
       else if (n.target === "users" || n.target === "bookings" || n.target === "reviews") adminTab(n.target);
     } else {
-      if (n.target === "room") go("room");
+      if (n.target === "room") openChats(n.refId === "private" ? "private" : "normal");
       else if (n.target === "bookings-mine") go("account");
     }
   }, [notify, user, go, openChats]);
@@ -109,18 +113,18 @@ export default function App() {
     <AppCtx.Provider value={{
       user, isAdmin, setUser: setUserState, logout, toast, go, version, refresh, unread, refreshUnread,
       notify, openNotification, setViewing,
-      openAuth: (mode = "login", reason, then) => setAuth({ mode, reason, then }), openBooking, openChats: () => openChats(),
+      openAuth: (mode = "login", reason, then) => setAuth({ mode, reason, then }), openBooking, openChats: (c) => openChats(undefined, c), drawnCard, setDrawnCard,
     }}>
       <Background />
       <motion.div className="progress" style={{ scaleX: bar }} />
       <Navbar view={showView} />
       <main>
-        {showView === "room" && user && !isAdmin ? <PrivateRoom />
+        {showView === "room" && user && !isAdmin ? <PrivateRoom start={chatStart} />
           : showView === "account" && user ? <Account />
           : showView === "admin" && isAdmin ? <Admin key={adminStart.key} start={adminStart.tab} startClient={adminStart.client} />
           : (<><Hero /><Marquee /><Packages /><Story /><PrivateTeaser /><Reviews /><CTA /></>)}
       </main>
-      <Footer />
+      {showView !== "room" && <Footer />}
       <AnimatePresence>
         {auth && <AuthModal key="a" mode={auth.mode} reason={auth.reason} onClose={() => setAuth(null)}
           onDone={() => { if (auth.then === "room") go("room"); else if (auth.then !== undefined) setBooking({ pkg: auth.then === "book" ? undefined : auth.then }); }} />}

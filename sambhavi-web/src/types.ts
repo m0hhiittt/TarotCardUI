@@ -30,9 +30,32 @@ export interface RegisterInput {
   firstName: string; lastName: string; email: string; phoneNumber: string; dob?: string | null;
 }
 
-// ---- private room (chat with the reader) ----
-export interface ChatMessage { id: number; fromReader: boolean; body: string; createdAt: string; isRead: boolean }
-export interface Conversation { userId: string; userName: string; lastMessage: string; lastFromReader: boolean; lastAt: string; unread: number }
+// ---- chat with the reader: "normal" (free) and "private" (needs chat access) ----
+export type Channel = "normal" | "private";
+export interface ChatMessage {
+  id: number; fromReader: boolean; body: string; createdAt: string; isRead: boolean;
+  channel: Channel; kind: "text" | "card"; cardKey?: string | null;
+}
+/** one row of the reader's inbox: one client in one channel */
+export interface Conversation {
+  userId: string; userName: string; channel: Channel; lastMessage: string; lastFromReader: boolean; lastAt: string; unread: number;
+  locked: boolean; lockReason?: string | null; hasAccess: boolean; accessExpiresAt?: string | null;
+}
+export interface ChatUnread { count: number; normal: number; private: number }
+/** what the client sees in the "Buy Chat Access" section */
+export interface ChatAccess {
+  price: number; accessHours: number; hasAccess: boolean; expiresAt?: string | null; locked: boolean; lockReason?: string | null; testMode: boolean;
+}
+export interface ChatSettings { price: number; accessHours: number; updatedAt: string }
+export interface ChatAccessUser {
+  userId: string; userName: string; email: string; locked: boolean; lockReason?: string | null;
+  hasAccess: boolean; accessExpiresAt?: string | null; purchases: number; totalPaid: number;
+}
+export interface ChatSession {
+  id: number; userId: string; userName: string; source: "purchase" | "admin"; pricePaid: number;
+  startsAt: string; expiresAt: string; endedAt?: string | null; active: boolean;
+}
+export interface ChatOverview { settings: ChatSettings; users: ChatAccessUser[]; sessions: ChatSession[]; totalCollected: number }
 
 export interface AppNotification {
   id: number; type: string; title: string; body?: string | null;

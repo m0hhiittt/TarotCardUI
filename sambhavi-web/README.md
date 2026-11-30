@@ -4,7 +4,7 @@ React 18 + TypeScript + Vite + framer-motion. Talks to the **TarotCardAPI** (.NE
 
 ## Run
 1. Start the .NET API (`dotnet run`). Note its https URL (Swagger shows it, e.g. `https://localhost:7194`).
-2. Put that URL in `.env`  →  `VITE_API_URL=https://localhost:7194`
+2. For local development, copy `.env.example` to `.env.local` and set `VITE_API_URL` to the API URL shown in Swagger (for example, `https://localhost:7194`). `.env.local` is ignored by Git.
 3. `npm install` then `npm run dev` → http://localhost:5173
 4. Trust the dev certificate once, or the browser blocks calls to https://localhost: `dotnet dev-certs https --trust`
 5. The API's CORS list (`Cors:AllowedOrigins` in appsettings.json) must contain `http://localhost:5173`.
