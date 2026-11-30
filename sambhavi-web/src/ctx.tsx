@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { AppNotification, Channel, User } from "./types";
+import type { TarotCard } from "./tarot";
 import type { NotifyState } from "./notifications";
 
 export interface Ctx {
@@ -8,12 +9,12 @@ export interface Ctx {
   setUser: (u: User | null) => void;
   logout: () => void;
   openAuth: (mode?: "login" | "register", reason?: string, then?: "room") => void;
-  openBooking: (pkgId?: number) => void;
   /** client: opens the chat page (on the given tab); reader (admin): opens the admin panel on the Chat tab */
   openChats: (channel?: Channel) => void;
   /** the tarot card the visitor drew on the home page (can be sent to the chat) */
   drawnCard: string | null;
   setDrawnCard: (name: string | null) => void;
+  openCardChat: (card: Pick<TarotCard, "name" | "num" | "text">) => void;
   go: (view: "home" | "account" | "admin" | "room") => void;
   toast: (m: string, kind?: "ok" | "err") => void;
   /** unread private messages (client: from the reader, reader: from clients) */

@@ -5,7 +5,7 @@
  * - Any 401 clears the session (expired token) so the UI falls back to the login prompt.
  */
 import type {
-  AuthResponse, Booking, NotificationList, OtpPurpose, OtpSent, BookingStatus, Channel, ChatAccess, ChatMessage, ChatOverview, ChatSettings, ChatUnread, Conversation, Dashboard, Paged, Pkg, RegisterInput, Review, Role, User,
+  AuthResponse, NotificationList, OtpPurpose, OtpSent, Channel, ChatAccess, ChatMessage, ChatOverview, ChatSettings, ChatUnread, Conversation, Dashboard, Paged, RegisterInput, Review, Role, User,
 } from "./types";
 
 export const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "https://localhost:7194";
@@ -89,7 +89,19 @@ export const authApi = {
     const r = await post<AuthResponse>("/api/auth/otp/verify", { email, code, purpose });
     tokenStore.set(r.token); userCache.set(r.user); return r.user;
   },
-  logout() { tokenStore.clear(); },
+  async logout() {
+    try {
+      if ("serviceWorker" in navigator) {
+        const registration = await navigator.serviceWorker.getRegistration("/");
+        const subscription = await registration?.pushManager.getSubscription();
+        if (subscription) {
+          await notificationApi.pushUnsubscribe(subscription.endpoint);
+          await subscription.unsubscribe();
+        }
+      }
+    } catch { /* logout must still complete when the API or push service is unavailable */ }
+    tokenStore.clear();
+  },
   /**
    * Returns the logged-in user from the saved token, or null.
    * The login is only dropped when the server says the token is invalid or expired (401).
@@ -112,17 +124,6 @@ export const authApi = {
     put<User>("/api/auth/me", { ...p, dob: p.dob || null }).then((u) => { userCache.set(u); return u; }),
 };
 
-// ---------- Packages (public) ----------
-export const packageApi = { list: () => get<Pkg[]>("/api/packages") };
-
-// ---------- Bookings (logged-in user) ----------
-export const bookingApi = {
-  create: (packageId: number, appointmentDateTime: string, question?: string) =>
-    post<Booking>("/api/bookings", { packageId, appointmentDateTime, question: question || null }),
-  mine: () => get<Booking[]>("/api/bookings/my"),
-  cancel: (id: number) => put<Booking>(`/api/bookings/${id}/cancel`),
-};
-
 // ---------- Reviews ----------
 export const reviewApi = {
   publicList: () => get<Review[]>("/api/reviews"),
@@ -139,6 +140,9 @@ export const notificationApi = {
   list: (afterId?: number) => get<NotificationList>("/api/notifications", { afterId }),
   read: (id: number) => post<void>(`/api/notifications/${id}/read`),
   readAll: () => post<void>("/api/notifications/read-all"),
+  pushPublicKey: () => get<{ publicKey: string }>("/api/notifications/push/public-key"),
+  pushSubscribe: (subscription: { endpoint: string; p256dh: string; auth: string }) => post<void>("/api/notifications/push/subscribe", subscription),
+  pushUnsubscribe: (endpoint: string) => request<void>("DELETE", `/api/notifications/push/unsubscribe?endpoint=${encodeURIComponent(endpoint)}`),
 };
 
 // ---------- Chat with the reader (client side) ----------
@@ -161,14 +165,8 @@ export const adminApi = {
   users: (q: { search?: string; page?: number; pageSize?: number }) => get<Paged<User>>("/api/admin/users", q),
   changeRole: (id: string, role: Role) => put<User>(`/api/admin/users/${id}/role`, { role }),
   deleteUser: (id: string) => del(`/api/admin/users/${id}`),
-  bookings: (q: { status?: string; search?: string; page?: number; pageSize?: number }) => get<Paged<Booking>>("/api/admin/bookings", q),
-  setBookingStatus: (id: number, status: BookingStatus) => put<Booking>(`/api/admin/bookings/${id}/status`, { status }),
-  deleteBooking: (id: number) => del(`/api/admin/bookings/${id}`),
   reviews: (q: { isApproved?: boolean; page?: number; pageSize?: number }) => get<Paged<Review>>("/api/admin/reviews", q),
   deleteReview: (id: number) => del(`/api/admin/reviews/${id}`),
-  createPackage: (p: Omit<Pkg, "id">) => post<Pkg>("/api/admin/packages", p),
-  updatePackage: (id: number, p: Omit<Pkg, "id">) => put<Pkg>(`/api/admin/packages/${id}`, p),
-  deletePackage: (id: number) => del(`/api/admin/packages/${id}`),
   // the reader's side of the chats
   chatRooms: () => get<Conversation[]>("/api/admin/chat"),
   chatUnread: () => get<{ count: number }>("/api/admin/chat/unread"),

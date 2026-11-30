@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { chatApi } from "../api";
 import { motion } from "framer-motion";
 import { Back, Face } from "./CardArt";
 import { TAROT } from "../tarot";
@@ -7,8 +6,7 @@ import { useApp } from "../ctx";
 import { CountUp, Heading, Magnetic } from "./Motion";
 
 export default function Hero() {
-  const { openBooking, user, isAdmin, openAuth, openChats, toast, setDrawnCard } = useApp();
-  const [sending, setSending] = useState(false);
+  const { openCardChat } = useApp();
   const [flip, setFlip] = useState(false);
   const [everDrawn, setEverDrawn] = useState(false);
   const [i, setI] = useState(0);
@@ -17,9 +15,8 @@ export default function Hero() {
 
   const draw = () => {
     if (flip) { setFlip(false); return; }
-    let n = Math.floor(Math.random() * TAROT.length); if (n === i) n = (n + 1) % TAROT.length;
-    setI(n); setFlip(true); setEverDrawn(true);
-    setDrawnCard(TAROT[n].name);   // remembered, so the chat can send it too
+    setI((p) => { let n = Math.floor(Math.random() * TAROT.length); if (n === p) n = (n + 1) % TAROT.length; return n; });
+    setFlip(true); setEverDrawn(true);
   };
   const mv = (e: React.MouseEvent) => {
     const r = tilt.current!.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
@@ -29,14 +26,6 @@ export default function Hero() {
   const lv = () => { tilt.current!.style.transform = ""; glare.current!.style.background = "none"; };
   const toNext = () => document.getElementById("readings")?.scrollIntoView({ behavior: "smooth" });
   const toCopy = () => document.getElementById("hero-copy")?.scrollIntoView({ behavior: "smooth" });
-
-  /** "Send Card to Chat": posts the card to the normal (free) chat and opens it */
-  const sendCard = async () => {
-    if (!user) { openAuth("login", "Log in to send your card to the chat", "room"); return; }
-    setSending(true);
-    try { await chatApi.send({ channel: "normal", cardKey: card.name }); toast(`“${card.name}” sent to chat`); openChats("normal"); }
-    catch (e: any) { toast(e.message, "err"); } finally { setSending(false); }
-  };
 
   return (
     <section className="hero" id="hero">
@@ -64,19 +53,9 @@ export default function Hero() {
           </motion.div>
         </div>
 
-        {/* phones: the caption below is further down the page, so the button sits right under the card */}
-        {flip && !isAdmin && (
-          <div className="draw-actions">
-            <button className="btn solid sm" onClick={sendCard} disabled={sending}>{sending ? "Sending…" : "💬 Send card to chat"}</button>
-          </div>
-        )}
-
         <div className="reading">
           {flip
-            ? <><b>{card.name}.</b> {card.text}<span className="reading-actions">
-              {!isAdmin && <button className="btn solid sm sendbtn" onClick={sendCard} disabled={sending}>{sending ? "Sending…" : "💬 Send card to chat"}</button>}
-              <button className="linkbtn" onClick={() => openBooking()}>Book a personal reading →</button>
-            </span></>
+            ? <><b>{card.name}.</b> {card.text}<br /><button className="linkbtn" onClick={() => openCardChat(card)}>Share this card in a private chat →</button></>
             : "Tap the card to draw yours."}
         </div>
       </div>
@@ -85,7 +64,7 @@ export default function Hero() {
         <motion.p className="kicker" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .1 }}>Tarot readings by <span className="brandname">Shambhavi of Shiva</span></motion.p>
         <Heading as="h1" text="Ask one question. Pull one card." instant />
         <motion.p className="lede" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .9 }}>
-          Honest, intuitive guidance for love, work and the decisions in between. Your answer arrives within 24 hours, and a single card starts at ₹50.
+          Honest, intuitive guidance for love, work and the decisions in between. Draw a card for free, then chat privately with the tarot reader for a test session of ₹50.
         </motion.p>
 
         <motion.div className="howdraw" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1 }}>
@@ -94,7 +73,7 @@ export default function Hero() {
         </motion.div>
 
         <motion.div className="row" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.1 }}>
-          <Magnetic><button className="btn solid lg" style={{ padding: "16px 30px" }} onClick={() => openBooking()}>{user ? "Book a reading" : "Log in to book"}</button></Magnetic>
+          <Magnetic><button className="btn solid lg" style={{ padding: "16px 30px" }} onClick={() => document.getElementById("hero")?.scrollIntoView({ behavior: "smooth" })}>Draw your card above</button></Magnetic>
           <Magnetic><button className="btn line lg" style={{ padding: "16px 30px" }} onClick={toNext}>See prices</button></Magnetic>
         </motion.div>
         <motion.div className="stats" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.4 }}>

@@ -3,22 +3,22 @@ import { Heading, Reveal } from "./Motion";
 
 /** Home page block that tells visitors about the private room. */
 export default function PrivateTeaser() {
-  const { user, isAdmin, openAuth, openChats } = useApp();
-  const open = () => { if (!user) openAuth("login", "Log in to chat with Shambhavi", "room"); else openChats(); };
+  const { user, isAdmin, openAuth, go } = useApp();
+  const open = () => { if (!user) openAuth("login", "Log in to open your private room", "room"); else go("room"); };
   return (
     <section className="section" id="private">
       <div className="teaser">
         <div>
-          <p className="kicker">Chat</p>
-          <Heading text="Talk it through, your way." />
-          <p className="sub">Say hello in the free Normal chat, or unlock the Private chat for the questions that are too personal for anyone else to read.</p>
-          {!isAdmin && <button className="btn solid" style={{ marginTop: 26 }} onClick={open}>{user ? "Open chat" : "Log in to chat"}</button>}
+          <p className="kicker">Incognito mode</p>
+          <Heading text="Prefer to talk it through privately?" />
+          <p className="sub">Draw a card, share your question and speak directly with Shambhavi in a private chat session.</p>
+          {!isAdmin && <button className="btn solid" style={{ marginTop: 26 }} onClick={open}>{user ? "Open my private room" : "Start a chat session"}</button>}
         </div>
         <Reveal>
           <ul className="teaser-list">
-            <li><b>Normal chat</b><span>Free. Everyday questions, and share the card you drew.</span></li>
-            <li><b>Private chat</b><span>Just the two of you. Open it with chat access, set by the reader.</span></li>
-            <li><b>You stay in control</b><span>Privacy blur on a shared screen, and delete a conversation whenever you like.</span></li>
+            <li><b>Just the two of you</b><span>Only you and the reader can read this room. It is never shown on the site or to other clients.</span></li>
+            <li><b>You stay in control</b><span>Delete the whole conversation whenever you like.</span></li>
+            <li><b>Privacy blur</b><span>Hide your messages on a shared screen until you tap them.</span></li>
           </ul>
         </Reveal>
       </div>
