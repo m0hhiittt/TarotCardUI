@@ -4,7 +4,7 @@ React 18 + TypeScript + Vite + framer-motion. Talks to the **TarotCardAPI** (.NE
 
 ## Run
 1. Start the .NET API (`dotnet run`). Note its https URL (Swagger shows it, e.g. `https://localhost:7194`).
-2. For local development, copy `.env.example` to `.env.local` and set `VITE_API_URL` to the API URL shown in Swagger (for example, `https://localhost:7194`). `.env.local` is ignored by Git.
+2. For local development, copy `.env.example` to `.env.local` and set `VITE_API_URL` to the API URL shown in Swagger (for example, `https://localhost:7194`) and `VITE_GOOGLE_CLIENT_ID` to your Google OAuth 2.0 Web client ID. `.env.local` is ignored by Git.
 3. `npm install` then `npm run dev` → http://localhost:5173
 4. Trust the dev certificate once, or the browser blocks calls to https://localhost: `dotnet dev-certs https --trust`
 5. The API's CORS list (`Cors:AllowedOrigins` in appsettings.json) must contain `http://localhost:5173`.
@@ -20,6 +20,7 @@ React 18 + TypeScript + Vite + framer-motion. Talks to the **TarotCardAPI** (.NE
 
 ## Files
 - `src/api.ts` – **every API call lives here** (base URL, JWT header, error messages, 401 → sign out).
+- Google sign-in uses Google Identity Services and posts its ID token to `POST /api/auth/google`. The API must validate the token's signature, issuer, audience (the configured client ID), expiry, and verified email, then return `{ token, expiresAtUtc, user }` like the OTP endpoint. Never trust profile details from the browser without server verification.
 - `src/types.ts` – types matching the API's DTOs.
 - `src/components/` – site sections, modals, account page; `src/components/admin/` – admin panel.
 - `src/styles.css` – Crimson Velvet theme tokens at the top (`:root`).

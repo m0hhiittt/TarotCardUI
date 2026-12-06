@@ -4,6 +4,17 @@ import { authApi } from "../api";
 import { useApp } from "../ctx";
 import type { OtpSent } from "../types";
 
+declare global {
+  interface Window {
+    google?: { accounts: { id: {
+      initialize: (options: { client_id: string; callback: (response: { credential?: string }) => void; auto_select?: boolean }) => void;
+      renderButton: (parent: HTMLElement, options: { theme: string; size: string; shape: string; text: string; width: number }) => void;
+    } } };
+  }
+}
+
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -21,6 +32,7 @@ export default function AuthModal({ mode: start, reason, onClose, onDone }: { mo
   const [err, setErr] = useState(""); const [info, setInfo] = useState(""); const [busy, setBusy] = useState(false);
   const [resendIn, setResendIn] = useState(0); const [expiresIn, setExpiresIn] = useState(0);
   const codeRef = useRef<HTMLInputElement>(null);
+  const googleButtonRef = useRef<HTMLDivElement>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const email = f.email.trim().toLowerCase();
 
@@ -31,6 +43,41 @@ export default function AuthModal({ mode: start, reason, onClose, onDone }: { mo
     return () => clearInterval(t);
   }, [step]);
   useEffect(() => { if (step === "code") codeRef.current?.focus(); }, [step]);
+
+  useEffect(() => {
+    if (step !== "form" || !googleButtonRef.current || !GOOGLE_CLIENT_ID) return;
+    let cancelled = false;
+    const initialize = () => {
+      if (cancelled || !window.google || !googleButtonRef.current) return;
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async ({ credential }) => {
+          if (!credential || cancelled) { if (!cancelled) setErr("Google sign-in did not return a credential. Please try again."); return; }
+          setErr(""); setBusy(true);
+          try {
+            const u = await authApi.googleSignIn(credential);
+            setUser(u);
+            toast(`Welcome${u.firstName ? `, ${u.firstName}` : ""}.`);
+            if (u.role === "Admin") go("admin");
+            onClose(); onDone();
+          } catch (er: unknown) {
+            setErr(er instanceof Error ? er.message : "Google sign-in failed. Please try again.");
+          } finally { if (!cancelled) setBusy(false); }
+        },
+      });
+      window.google.accounts.id.renderButton(googleButtonRef.current, { theme: "outline", size: "large", shape: "rectangular", text: "continue_with", width: Math.max(240, Math.floor(googleButtonRef.current.getBoundingClientRect().width)) });
+    };
+    if (window.google) initialize();
+    else {
+      let script = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
+      if (!script) {
+        script = document.createElement("script"); script.src = "https://accounts.google.com/gsi/client"; script.async = true; script.defer = true;
+        document.head.appendChild(script);
+      }
+      script.addEventListener("load", initialize);
+    }
+    return () => { cancelled = true; document.querySelector('script[src="https://accounts.google.com/gsi/client"]')?.removeEventListener("load", initialize); };
+  }, [step, setUser, toast, go, onClose, onDone]);
 
   const sent = (r: OtpSent) => { setResendIn(r.resendInSeconds); setExpiresIn(r.expiresInSeconds); };
 
@@ -96,6 +143,10 @@ export default function AuthModal({ mode: start, reason, onClose, onDone }: { mo
           {err && <div className="msg err" role="alert">{err}</div>}
           <button className="btn solid" style={{ width: "100%" }} disabled={busy}>{busy ? "Sending code…" : "Send code"}</button>
         </form>
+        {GOOGLE_CLIENT_ID && <>
+          <div className="sub" style={{ textAlign: "center", margin: "14px 0 10px", fontSize: 13 }}>or</div>
+          <div ref={googleButtonRef} style={{ display: "flex", justifyContent: "center", minHeight: 40, opacity: busy ? 0.6 : 1, pointerEvents: busy ? "none" : "auto" }} />
+        </>}
         <div className="switch">
           {mode === "login" ? <>New here? <button onClick={() => { setMode("register"); setErr(""); }}>Create an account</button></>
             : <>Already registered? <button onClick={() => { setMode("login"); setErr(""); }}>Log in</button></>}

@@ -89,6 +89,11 @@ export const authApi = {
     const r = await post<AuthResponse>("/api/auth/otp/verify", { email, code, purpose });
     tokenStore.set(r.token); userCache.set(r.user); return r.user;
   },
+  /** Exchanges a Google Identity Services ID token for this application's API JWT. */
+  async googleSignIn(credential: string): Promise<User> {
+    const r = await post<AuthResponse>("/api/auth/google", { credential });
+    tokenStore.set(r.token); userCache.set(r.user); return r.user;
+  },
   async logout() {
     try {
       if ("serviceWorker" in navigator) {
