@@ -531,3 +531,11 @@ td small{display:block;color:var(--mute)}
 .note figcaption{margin-top:auto;padding-top:16px}
 .read-more{align-self:flex-start;margin-top:8px;color:var(--a);font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .read-more:hover{color:var(--a2)}
+/* review text font: Outfit, falling back to Roboto Slab */
+.note blockquote{
+  font-family: 'Outfit', 'Roboto Slab';
+  font-style:normal;
+  font-weight:400;
+  font-size:19px;
+  line-height:1.55;
+}
