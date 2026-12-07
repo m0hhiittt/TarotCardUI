@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { adminApi, reviewApi } from "../api";
 import { useLoad } from "../hooks";
 import { useApp } from "../ctx";
@@ -27,6 +27,41 @@ const TrashIcon = () => (
 );
 
 const PREVIEW_COUNT = 3;
+
+/** The review text, cut to 3 lines. "Read more" appears only when the text really is longer than 3 lines. */
+function ReviewText({ message }: { message: string }) {
+  const ref = useRef<HTMLQuoteElement>(null);
+  const [open, setOpen] = useState(false);
+  const [overflow, setOverflow] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || open) return;
+    // measure the full text height without the 3-line cut, then put the cut back (no flicker: same frame)
+    const check = () => {
+      const lineH = parseFloat(getComputedStyle(el).lineHeight) || 30;
+      el.classList.remove("clamp3");
+      const full = el.scrollHeight;
+      el.classList.add("clamp3");
+      setOverflow(full > lineH * 3 + 2);
+    };
+    check();
+    let lastW = el.clientWidth;
+    const ro = new ResizeObserver(() => { if (el.clientWidth !== lastW) { lastW = el.clientWidth; check(); } });
+    ro.observe(el);
+    document.fonts?.ready.then(check).catch(() => { /* ignore */ });
+    return () => ro.disconnect();
+  }, [message, open]);
+
+  return (<>
+    <blockquote ref={ref} className={open ? "" : "clamp3"}>{message}</blockquote>
+    {(overflow || open) && (
+      <button type="button" className="read-more" onClick={() => setOpen((o) => !o)}>
+        {open ? "Read less" : "Read more"}
+      </button>
+    )}
+  </>);
+}
 
 export default function Reviews() {
   const { user, isAdmin, openAuth, toast, version, refresh } = useApp();
@@ -144,7 +179,7 @@ export default function Reviews() {
                         <button type="button" className="btn line sm" onClick={() => setEditing(null)}>Cancel</button>
                       </div>
                     </div>
-                  ) : <blockquote>{r.message}</blockquote>}
+                  ) : <ReviewText message={r.message} />}
                   <figcaption><span>— {r.userName}</span></figcaption>
                 </figure>
               </Reveal>

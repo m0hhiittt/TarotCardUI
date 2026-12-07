@@ -523,3 +523,11 @@ td small{display:block;color:var(--mute)}
 .review-menu.side{top:0;bottom:auto;right:calc(100% + 6px);transform-origin:top right}
 .note.has-menu .qm{right:58px}
 .note.menu-open{overflow:visible}
+
+/* ===== equal-size review cards ===== */
+.notes{columns:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px;align-items:start}
+.note blockquote{overflow-wrap:anywhere}
+.note blockquote.clamp3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.note figcaption{margin-top:auto;padding-top:16px}
+.read-more{align-self:flex-start;margin-top:8px;color:var(--a);font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.read-more:hover{color:var(--a2)}
