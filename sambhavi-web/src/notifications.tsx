@@ -98,15 +98,13 @@ export function useNotifications(user: User | null, viewing: React.MutableRefObj
     if (permission !== "granted") throw new Error("Please allow notifications in your browser settings.");
     const registration = await navigator.serviceWorker.register("/sw.js");
     const keyResponse = await notificationApi.pushPublicKey();
-const applicationServerKey = urlBase64ToArrayBuffer(
-  keyResponse.publicKey
-);    let subscription = await registration.pushManager.getSubscription();
-if (!subscription) {
-  subscription = await registration.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey
-  });
-}    const json = subscription.toJSON();
+    if (!keyResponse.enabled || !keyResponse.publicKey) throw new Error("Web push notifications are not configured on the API.");
+    const applicationServerKey = urlBase64ToArrayBuffer(keyResponse.publicKey);
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+    }
+    const json = subscription.toJSON();
     if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) throw new Error("Could not create a browser push subscription.");
     await notificationApi.pushSubscribe({ endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth });
     setPushEnabled(true);

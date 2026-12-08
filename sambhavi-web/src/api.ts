@@ -8,7 +8,8 @@ import type {
   AuthResponse, NotificationList, OtpPurpose, OtpSent, Channel, ChatAccess, ChatMessage, ChatOverview, ChatSettings, ChatUnread, Conversation, Dashboard, Paged, RegisterInput, Review, Role, User,
 } from "./types";
 
-export const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "https://localhost:7194";
+const configuredApiUrl = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
+export const API_URL = (configuredApiUrl || "https://localhost:7194").replace(/\/$/, "");
 
 const TOKEN_KEY = "ss_token";
 export const tokenStore = {
@@ -148,9 +149,10 @@ export const notificationApi = {
   list: (afterId?: number) => get<NotificationList>("/api/notifications", { afterId }),
   read: (id: number) => post<void>(`/api/notifications/${id}/read`),
   readAll: () => post<void>("/api/notifications/read-all"),
-  pushPublicKey: () => get<{ publicKey: string }>("/api/notifications/push/public-key"),
-  pushSubscribe: (subscription: { endpoint: string; p256dh: string; auth: string }) => post<void>("/api/notifications/push/subscribe", subscription),
-  pushUnsubscribe: (endpoint: string) => request<void>("DELETE", `/api/notifications/push/unsubscribe?endpoint=${encodeURIComponent(endpoint)}`),
+  pushPublicKey: () => get<{ enabled: boolean; publicKey: string | null }>("/api/push/key"),
+  pushSubscribe: (subscription: { endpoint: string; p256dh: string; auth: string }) =>
+    post<void>("/api/push/subscribe", { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }),
+  pushUnsubscribe: (endpoint: string) => post<void>("/api/push/unsubscribe", { endpoint }),
 };
 
 // ---------- Chat with the reader (client side) ----------
