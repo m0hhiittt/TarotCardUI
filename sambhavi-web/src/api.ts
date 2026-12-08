@@ -33,11 +33,12 @@ let onUnauthorized: (() => void) | null = null;
 export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn; };
 
 /** Turns the API's error JSON (ProblemDetails / validation errors) into one readable sentence. */
-function readableError(status: number, body: any): string {
+function readableError(status: number, body: any, path?: string): string {
   if (body?.errors && typeof body.errors === "object") {
     const first = Object.values(body.errors as Record<string, string[]>)[0];
     if (first?.[0]) return first[0];
   }
+  if (status === 404 && path) return `API route not found: ${path}.`;
   if (body?.title && !/validation errors occurred/i.test(body.title)) return body.title;
   if (body?.detail) return body.detail;
   if (status === 0) return "Cannot reach the server. Is the API running?";
@@ -68,7 +69,7 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
   if (!res.ok) {
     // A 401 on a request that carried a token = expired/invalid token -> sign out.
     if (res.status === 401 && token) { tokenStore.clear(); onUnauthorized?.(); }
-    throw new ApiError(res.status, readableError(res.status, data));
+    throw new ApiError(res.status, readableError(res.status, data, `${method} ${path}${qs}`));
   }
   return data as T;
 }
@@ -79,6 +80,8 @@ const del = (p: string) => request<void>("DELETE", p);
 
 // ---------- Auth ----------
 export const authApi = {
+  /** Cached profile used to paint the signed-in UI while the token is checked in the background. */
+  cached: () => tokenStore.get() ? userCache.get() : null,
   /** Step 1 of login: the server emails a 6-digit code (only for existing accounts). */
   requestLoginOtp: (email: string) => post<OtpSent>("/api/auth/login/otp", { email }),
   /** Step 1 of sign-up: the server checks the details and emails a code. The account is created only after the code is verified. */

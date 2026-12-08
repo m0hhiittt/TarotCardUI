@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../ctx";
-import { Bell } from "../notifications";
+import { Bell, type NotifyState } from "../notifications";
 
-export default function Navbar({ view }: { view: string }) {
-  const { user, isAdmin, openAuth, openChats, go, logout, unread, notify, openNotification } = useApp();
+export default function Navbar({ view, notify, openNotification }: { view: string; notify: NotifyState; openNotification: (n: import("../types").AppNotification) => void }) {
+  const { user, isAdmin, openAuth, openChats, go, logout, unread } = useApp();
   const [small, setSmall] = useState(false);
   const [menu, setMenu] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);

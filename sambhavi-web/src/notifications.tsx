@@ -68,6 +68,7 @@ const POLL_MS = 5000;
 
 export interface NotifyState {
   items: AppNotification[]; unread: number;
+  error: string;
   popups: AppNotification[]; closePopup: (id: number) => void;
   soundOn: boolean; setSoundOn: (v: boolean) => void;
   pushSupported: boolean; pushEnabled: boolean; enablePush: () => Promise<void>;
@@ -78,11 +79,16 @@ export interface NotifyState {
 export function useNotifications(user: User | null, viewing: React.MutableRefObject<string>): NotifyState {
   const [items, setItems] = useState<AppNotification[]>([]);
   const [unread, setUnread] = useState(0);
+  const [error, setError] = useState("");
   const [popups, setPopups] = useState<AppNotification[]>([]);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
   const [soundOn, setSoundState] = useState(readSound);
   const [pushEnabled, setPushEnabled] = useState(false);
   const pushSupported = typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const lastId = useRef(0); const first = useRef(true);
+  const polling = useRef(false);
+  const pollGeneration = useRef(0);
   const soundRef = useRef(soundOn); soundRef.current = soundOn;
   const uid = user?.id;
 
@@ -115,8 +121,10 @@ if (!subscription) {
         const subscription = await registration.pushManager.getSubscription();
         if (subscription) {
           const json = subscription.toJSON();
-          if (json.endpoint && json.keys?.p256dh && json.keys?.auth) await notificationApi.pushSubscribe({ endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth });
-          if (!cancelled) setPushEnabled(true);
+          if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
+            await notificationApi.pushSubscribe({ endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth });
+            if (!cancelled) setPushEnabled(true);
+          } else if (!cancelled) setPushEnabled(false);
         } else if (!cancelled) setPushEnabled(false);
       } catch { if (!cancelled) setPushEnabled(false); }
     })();
@@ -127,9 +135,13 @@ if (!subscription) {
   const closePopup = useCallback((id: number) => setPopups((p) => p.filter((x) => x.id !== id)), []);
 
   const poll = useCallback(async () => {
-    if (!uid) return;
+    if (!uid || polling.current) return;
+    polling.current = true;
+    const generation = pollGeneration.current;
     try {
       const r = await notificationApi.list(first.current ? undefined : lastId.current);
+      if (generation !== pollGeneration.current) return;
+      setError("");
       setUnread(r.unreadCount);
       if (first.current) {
         first.current = false;
@@ -150,18 +162,25 @@ if (!subscription) {
         setPopups((p) => [...p.filter((x) => x.id !== -1), ...fresh.slice().reverse()].slice(-4));
         if (soundRef.current) playChime();
       }
-    } catch { /* offline or session ended: try again next time */ }
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not load notifications."); }
+    finally { polling.current = false; }
   }, [uid, viewing]);
 
   // start / stop with the login
   useEffect(() => {
-    first.current = true; lastId.current = 0; setItems([]); setUnread(0); setPopups([]);
+    pollGeneration.current++;
+    first.current = true; lastId.current = 0; setItems([]); setUnread(0); setPopups([]); setError("");
     if (!uid) return;
-    poll();
-    const t = setInterval(() => { if (!document.hidden) poll(); }, POLL_MS);
-    const vis = () => { if (!document.hidden) poll(); };
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const run = async () => {
+      if (!document.hidden) await poll();
+      if (active) timer = setTimeout(run, POLL_MS);
+    };
+    void run();
+    const vis = () => { if (!document.hidden) void poll(); };
     document.addEventListener("visibilitychange", vis);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", vis); };
+    return () => { active = false; clearTimeout(timer); pollGeneration.current++; document.removeEventListener("visibilitychange", vis); };
   }, [uid, poll]);
 
   // browsers allow sound only after one tap or key press on the page
@@ -174,11 +193,14 @@ if (!subscription) {
   // full list (used when the bell opens, so read/unread is up to date)
   const reload = useCallback(() => {
     if (!uid) return;
-    notificationApi.list().then((r) => { setItems(r.items); setUnread(r.unreadCount); lastId.current = Math.max(lastId.current, r.items.reduce((m, i) => Math.max(m, i.id), 0)); }).catch(() => { /* ignore */ });
+    notificationApi.list().then((r) => { setItems(r.items); setUnread(r.unreadCount); setError(""); lastId.current = Math.max(lastId.current, r.items.reduce((m, i) => Math.max(m, i.id), 0)); })
+      .catch((e) => setError(e instanceof Error ? e.message : "Could not load notifications."));
   }, [uid]);
 
   const markRead = useCallback((id: number) => {
     if (id < 0) return;
+    const current = itemsRef.current.find((n) => n.id === id);
+    if (!current || current.isRead) return;
     setItems((l) => l.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
     setUnread((u) => Math.max(0, u - 1));
     notificationApi.read(id).catch(() => { /* ignore */ });
@@ -188,7 +210,7 @@ if (!subscription) {
     notificationApi.readAll().catch(() => { /* ignore */ });
   }, []);
 
-  return { items, unread, popups, closePopup, soundOn, setSoundOn, pushSupported, pushEnabled, enablePush, reload, markRead, markAllRead };
+  return { items, unread, error, popups, closePopup, soundOn, setSoundOn, pushSupported, pushEnabled, enablePush, reload, markRead, markAllRead };
 }
 
 // ---------- look ----------
@@ -257,6 +279,7 @@ export function Bell({ n, onOpen }: { n: NotifyState; onOpen: (x: AppNotificatio
             {!n.pushEnabled && <button type="button" onClick={async () => { setPushError(""); try { await n.enablePush(); } catch (e) { setPushError(e instanceof Error ? e.message : "Could not enable notifications."); } }}>Enable browser alerts</button>}
             {pushError && <small role="alert">{pushError}</small>}
           </div>}
+          {n.error && <p className="msg err" role="alert" style={{ margin: 12 }}>{n.error}</p>}
           <div className="bp-list">
             {n.items.length === 0 && <p className="bp-empty">Nothing yet. New messages and account updates will show up here.</p>}
             {n.items.map((x) => (

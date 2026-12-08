@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useScroll, useSpring } from "framer-motion";
 import { adminApi, authApi, chatApi, setUnauthorizedHandler } from "./api";
 import { AppCtx } from "./ctx";
@@ -23,8 +23,12 @@ import type { AppNotification, Channel } from "./types";
 
 type View = "home" | "account" | "admin" | "room";
 
+const HomePage = memo(function HomePage() {
+  return <><Hero /><Marquee /><Packages /><Story /><PrivateTeaser /><Reviews /><CTA /></>;
+});
+
 export default function App() {
-  const [user, setUserState] = useState<User | null>(null);
+  const [user, setUserState] = useState<User | null>(() => authApi.cached());
   const [ready, setReady] = useState(false);
   const [view, setView] = useState<View>("home");
   const [auth, setAuth] = useState<{ mode: "login" | "register"; reason?: string; then?: "room" } | null>(null);
@@ -48,10 +52,13 @@ export default function App() {
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
   const go = useCallback((v: View) => { setView(v); window.scrollTo({ top: 0 }); }, []);
   const logout = useCallback(async () => { await authApi.logout(); setUserState(null); setView("home"); toast("You are logged out."); }, [toast]);
+  const openAuth = useCallback((mode: "login" | "register" = "login", reason?: string, then?: "room") => setAuth({ mode, reason, then }), []);
 
   // Restore the session from the saved token. An admin goes straight to the panel.
   useEffect(() => {
     setUnauthorizedHandler(() => { setUserState(null); setView("home"); toast("Your session ended. Please log in again.", "err"); });
+    const cached = authApi.cached();
+    if (cached?.role === "Admin") setView("admin");
     authApi.current().then((u) => { setUserState(u); if (u?.role === "Admin") setView("admin"); }).finally(() => setReady(true));
   }, [toast]);
 
@@ -94,13 +101,18 @@ export default function App() {
       if (n.target === "room") openChats(n.refId === "private" ? "private" : undefined, n.refId === "private" ? "private" : "normal");
 
     }
-  }, [notify, user, go, openChats]);
+  }, [notify.markRead, user, go, openChats]);
 
   const openCardChat = useCallback((card: { name: string; num: string; text: string }) => {
     setDrawnCard(card.name);
     if (!user) { setAuth({ mode: "login", reason: "Log in to share your tarot card and start a chat", then: "room" }); return; }
     openChats(undefined, "normal");
   }, [user, openChats]);
+  const contextValue = useMemo(() => ({
+    user, isAdmin, setUser: setUserState, logout, toast, go, version, refresh, unread, refreshUnread,
+    openNotification, setViewing, openAuth, openCardChat,
+    openChats: (channel?: Channel) => openChats(undefined, channel), drawnCard, setDrawnCard,
+  }), [user, isAdmin, logout, toast, go, version, refresh, unread, refreshUnread, openNotification, setViewing, openAuth, openCardChat, openChats, drawnCard]);
 
   const [showTop, setShowTop] = useState(false);
   useEffect(() => { const f = () => setShowTop(scrollY > 900); f(); addEventListener("scroll", f, { passive: true }); return () => removeEventListener("scroll", f); }, []);
@@ -108,19 +120,15 @@ export default function App() {
   const showView: View = !user && view !== "home" ? "home" : view;
 
   return (
-    <AppCtx.Provider value={{
-      user, isAdmin, setUser: setUserState, logout, toast, go, version, refresh, unread, refreshUnread,
-      notify, openNotification, setViewing,
-      openAuth: (mode = "login", reason, then) => setAuth({ mode, reason, then }), openCardChat, openChats: (channel) => openChats(undefined, channel), drawnCard, setDrawnCard,
-    }}>
+    <AppCtx.Provider value={contextValue}>
       <Background />
       <motion.div className="progress" style={{ scaleX: bar }} />
-      <Navbar view={showView} />
+      <Navbar view={showView} notify={notify} openNotification={openNotification} />
       <main>
         {showView === "room" && user && !isAdmin ? <PrivateRoom start={chatStart} />
           : showView === "account" && user ? <Account />
           : showView === "admin" && isAdmin ? <Admin key={adminStart.key} start={adminStart.tab} startClient={adminStart.client} />
-          : (<><Hero /><Marquee /><Packages /><Story /><PrivateTeaser /><Reviews /><CTA /></>)}
+          : <HomePage />}
       </main>
       <Footer />
       <AnimatePresence>

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { adminApi, reviewApi } from "../api";
 import { useLoad } from "../hooks";
 import { useApp } from "../ctx";
@@ -34,23 +34,29 @@ function ReviewText({ message }: { message: string }) {
   const [open, setOpen] = useState(false);
   const [overflow, setOverflow] = useState(false);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const el = ref.current;
     if (!el || open) return;
-    // measure the full text height without the 3-line cut, then put the cut back (no flicker: same frame)
+    let frame = 0;
+    let disposed = false;
+    // Measure after paint so a long review list does not block the initial render.
     const check = () => {
-      const lineH = parseFloat(getComputedStyle(el).lineHeight) || 30;
-      el.classList.remove("clamp3");
-      const full = el.scrollHeight;
-      el.classList.add("clamp3");
-      setOverflow(full > lineH * 3 + 2);
+      if (disposed) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const lineH = parseFloat(getComputedStyle(el).lineHeight) || 30;
+        el.classList.remove("clamp3");
+        const full = el.scrollHeight;
+        el.classList.add("clamp3");
+        setOverflow(full > lineH * 3 + 2);
+      });
     };
     check();
     let lastW = el.clientWidth;
     const ro = new ResizeObserver(() => { if (el.clientWidth !== lastW) { lastW = el.clientWidth; check(); } });
     ro.observe(el);
     document.fonts?.ready.then(check).catch(() => { /* ignore */ });
-    return () => ro.disconnect();
+    return () => { disposed = true; cancelAnimationFrame(frame); ro.disconnect(); };
   }, [message, open]);
 
   return (<>
@@ -68,7 +74,7 @@ export default function Reviews() {
   const { data, loading, error, reload } = useLoad(() => reviewApi.publicList(), [version]);
   // my own reviews: this is the call that already worked, so ownership is decided from it
   const { data: mine } = useLoad(() => (user ? reviewApi.mine() : Promise.resolve([] as Review[])), [version, user?.id]);
-  const myIds = new Set((mine ?? []).map((r) => r.id));
+  const myIds = useMemo(() => new Set((mine ?? []).map((r) => r.id)), [mine]);
 
   const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
   const [showAll, setShowAll] = useState(false);

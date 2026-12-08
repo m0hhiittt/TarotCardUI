@@ -1,7 +1,6 @@
 import { createContext, useContext } from "react";
 import type { AppNotification, Channel, User } from "./types";
 import type { TarotCard } from "./tarot";
-import type { NotifyState } from "./notifications";
 
 export interface Ctx {
   user: User | null;
@@ -20,8 +19,6 @@ export interface Ctx {
   /** unread private messages (client: from the reader, reader: from clients) */
   unread: number;
   refreshUnread: () => void;
-  /** notifications (bell + pop-ups + sound) */
-  notify: NotifyState;
   openNotification: (n: AppNotification) => void;
   /** tells the notifier what the person is looking at, so a chat they are reading does not pop up again */
   setViewing: (v: string) => void;
