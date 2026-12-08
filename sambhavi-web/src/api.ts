@@ -5,7 +5,7 @@
  * - Any 401 clears the session (expired token) so the UI falls back to the login prompt.
  */
 import type {
-  AuthResponse, NotificationList, OtpPurpose, OtpSent, Channel, ChatAccess, ChatMessage, ChatOverview, ChatSettings, ChatUnread, Conversation, Dashboard, Paged, RegisterInput, Review, Role, User,
+  AuthResponse, NotificationList, OtpPurpose, OtpSent, Channel, ChatAccess, ChatMessage, ChatOverview, ChatSettings, ChatUnread, Conversation, Dashboard, Paged, ReadingPackage, RegisterInput, Review, Role, SavePackageInput, SimulatedPayment, User,
 } from "./types";
 
 const configuredApiUrl = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
@@ -143,6 +143,11 @@ export const reviewApi = {
   remove: (id: number) => del(`/api/reviews/${id}`),
 };
 
+// ---------- Public reading packages ----------
+export const packageApi = {
+  list: () => get<ReadingPackage[]>("/api/packages"),
+};
+
 // ---------- Notifications (each person only ever gets their own) ----------
 export const notificationApi = {
   /** newest first; with afterId only the newer ones (the site polls this every few seconds) */
@@ -161,10 +166,14 @@ export const chatApi = {
   mine: (channel: Channel, afterId?: number) => get<ChatMessage[]>("/api/chat", { channel, afterId }),
   /** send text, or a drawn card (cardKey = the card's name) */
   send: (p: { channel: Channel; body?: string; cardKey?: string }) => post<ChatMessage>("/api/chat", p),
+  /** submit one drawn card and its question as a reading request */
+  submitReading: (p: { paymentId: number; cardKey: string; question: string }) => post<ChatMessage>("/api/chat/reading", p),
   clear: (channel: Channel) => request<void>("DELETE", "/api/chat", undefined, { channel }),
   unread: () => get<ChatUnread>("/api/chat/unread"),
   /** price (always the admin's current price), my access and my lock state */
   access: () => get<ChatAccess>("/api/chat/access"),
+  /** test-mode payment record; no Razorpay checkout is opened */
+  pay: () => post<SimulatedPayment>("/api/chat/pay"),
   /** TEST ONLY: starts private-chat access, no money is taken */
   purchase: () => post<ChatAccess>("/api/chat/access/purchase"),
 };
@@ -177,6 +186,9 @@ export const adminApi = {
   deleteUser: (id: string) => del(`/api/admin/users/${id}`),
   reviews: (q: { isApproved?: boolean; page?: number; pageSize?: number }) => get<Paged<Review>>("/api/admin/reviews", q),
   deleteReview: (id: number) => del(`/api/admin/reviews/${id}`),
+  createPackage: (input: SavePackageInput) => post<ReadingPackage>("/api/admin/packages", input),
+  updatePackage: (id: number, input: SavePackageInput) => put<ReadingPackage>(`/api/admin/packages/${id}`, input),
+  deletePackage: (id: number) => del(`/api/admin/packages/${id}`),
   // the reader's side of the chats
   chatRooms: () => get<Conversation[]>("/api/admin/chat"),
   chatUnread: () => get<{ count: number }>("/api/admin/chat/unread"),

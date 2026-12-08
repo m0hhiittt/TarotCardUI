@@ -6,8 +6,9 @@ import { CountUp } from "../Motion";
 import UsersPanel from "./UsersPanel";
 import ReviewsPanel from "./ReviewsPanel";
 import ChatPanel from "./ChatPanel";
+import PackagesPanel from "./PackagesPanel";
 
-type Tab = "overview" | "reviews" | "chats" | "users";
+type Tab = "overview" | "reviews" | "chats" | "users" | "packages";
 
 /** Admin panel. Only reachable for accounts whose role is Admin (the API enforces it as well). */
 export default function Admin({ start = "overview", startClient }: { start?: Tab; startClient?: string }) {
@@ -28,12 +29,13 @@ export default function Admin({ start = "overview", startClient }: { start?: Tab
   return (
     <div className="page">
       <h1>Admin panel</h1>
-      <p className="sub">Signed in as {user?.fullName}. Manage private chat conversations, users and reviews.</p>
+      <p className="sub">Signed in as {user?.fullName}. Manage readings, packages, conversations, users and reviews.</p>
       <div className="tabs" role="tablist" ref={tabsRef}>
         <TabBtn id="overview" label="Overview" />
         <TabBtn id="reviews" label="Reviews" />
         <TabBtn id="chats" label="Chats" count={unread} />
         <TabBtn id="users" label="Users" />
+        <TabBtn id="packages" label="Packages" />
       </div>
 
       {tab === "overview" && (<>
@@ -49,6 +51,7 @@ export default function Admin({ start = "overview", startClient }: { start?: Tab
       {tab === "reviews" && <ReviewsPanel />}
       {tab === "chats" && <ChatPanel startUserId={startClient} />}
       {tab === "users" && <UsersPanel />}
+      {tab === "packages" && <PackagesPanel />}
     </div>
   );
 }

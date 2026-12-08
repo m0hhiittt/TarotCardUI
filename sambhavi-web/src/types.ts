@@ -11,6 +11,12 @@ export interface Review {
   id: number; userId: string; userName: string; bookingId?: number | null; rating?: number | null;
   message: string; isApproved: boolean; createdAt: string;
 }
+export interface ReadingPackage {
+  id: number; name: string; description?: string | null; cardCount: number; price: number;
+}
+export interface SavePackageInput {
+  name: string; description: string | null; cardCount: number; price: number;
+}
 export interface Paged<T> { items: T[]; page: number; pageSize: number; totalCount: number; totalPages: number }
 export interface Dashboard {
   totalUsers: number; totalReviews: number;
@@ -25,6 +31,7 @@ export interface ChatMessage {
   id: number; fromReader: boolean; body: string; createdAt: string; isRead: boolean;
   channel: Channel; kind: "text" | "card"; cardKey?: string | null;
 }
+export interface SimulatedPayment { paymentId: number; amount: number; reference?: string | null; simulated: boolean }
 /** one row of the reader's inbox: one client in one channel */
 export interface Conversation {
   userId: string; userName: string; channel: Channel; lastMessage: string; lastFromReader: boolean; lastAt: string; unread: number;

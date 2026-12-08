@@ -37,7 +37,7 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState<{ t: string; kind: "ok" | "err" } | null>(null);
   const [version, setVersion] = useState(0);
   const [unread, setUnread] = useState(0);
-  type AdminTab = "overview" | "reviews" | "chats" | "users";
+  type AdminTab = "overview" | "reviews" | "chats" | "users" | "packages";
   const [adminStart, setAdminStart] = useState<{ tab: AdminTab; key: number; client?: string }>({ tab: "overview", key: 0 });
   const viewing = useRef("");
   const setViewing = useCallback((v: string) => { viewing.current = v; }, []);
